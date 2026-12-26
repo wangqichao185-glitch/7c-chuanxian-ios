@@ -1,0 +1,51 @@
+name: iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Restore app icon
+        run: |
+          cat icon.jpg.b64.1 icon.jpg.b64.2 icon.jpg.b64.3 | base64 -d > /tmp/icon.jpg
+          sips -s format png /tmp/icon.jpg --out 7cChuanXian/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild \
+            -project 7cChuanXian.xcodeproj \
+            -scheme 7cChuanXian \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP"/dd/Build/Products/Release-iphoneos/*.app "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry 7cChuanXian.ipa Payload
+          ls -lh 7cChuanXian.ipa
+
+      - name: Create release with IPA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            "$RUNNER_TEMP/7cChuanXian.ipa" \
+            --title "7c穿线 unsigned IPA build ${{ github.run_number }}" \
+            --notes "Unsigned IPA. Sign with your own Apple ID / signing tool before installing."
