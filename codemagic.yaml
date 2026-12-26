@@ -1,0 +1,31 @@
+workflows:
+  ios-unsigned:
+    name: 7c穿线 unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Restore app icon
+        script: |
+          cat icon.jpg.b64.1 icon.jpg.b64.2 icon.jpg.b64.3 | base64 -d > /tmp/icon.jpg
+          sips -s format png /tmp/icon.jpg --out 7cChuanXian/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+      - name: Build unsigned
+        script: |
+          xcodebuild \
+            -project 7cChuanXian.xcodeproj \
+            -scheme 7cChuanXian \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package IPA
+        script: |
+          mkdir -p "$CM_BUILD_DIR/build/Payload"
+          cp -R "$CM_BUILD_DIR"/dd/Build/Products/Release-iphoneos/*.app "$CM_BUILD_DIR/build/Payload/"
+          cd "$CM_BUILD_DIR/build"
+          zip -qry 7cChuanXian.ipa Payload
+          ls -lh 7cChuanXian.ipa
+    artifacts:
+      - build/*.ipa
